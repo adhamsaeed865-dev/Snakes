@@ -308,7 +308,7 @@
         </header>
 
         <!-- Messages List -->
-        <div id="messages-container" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#0b1117]"></div>
+        <div id="messages-container" class="flex-1 overflow-y-auto px-3 py-3 space-y-1.5 bg-[#0b1117]"></div>
 
         <!-- Message Input Bar -->
         <form id="message-form" class="p-3 bg-[#111922] border-t border-[#233040] flex items-end gap-2 shrink-0">
@@ -820,6 +820,18 @@
       renderChatsList();
     });
 
+    function formatDateLabel(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      const now = new Date();
+      const todayKey = now.toDateString();
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      if (d.toDateString() === todayKey) return "اليوم";
+      if (d.toDateString() === yesterday.toDateString()) return "أمس";
+      return d.toLocaleDateString("ar-EG", { year: "numeric", month: "short", day: "numeric" });
+    }
+
     function renderMessages(messages) {
       if (!messages.length) {
         messagesContainer.innerHTML = `
@@ -830,23 +842,46 @@
         return;
       }
 
-      messagesContainer.innerHTML = messages.map((m) => {
+      let lastDateKey = "";
+      let prevSender = "";
+      const htmlParts = [];
+
+      for (const m of messages) {
+        const d = m.timestamp ? new Date(m.timestamp) : null;
+        const dateKey = d ? d.toDateString() : "";
+        if (dateKey && dateKey !== lastDateKey) {
+          lastDateKey = dateKey;
+          prevSender = "";
+          htmlParts.push(`
+            <div class="flex justify-center my-2">
+              <span class="px-3 py-1 rounded-lg bg-[#18222e] border border-[#233040] text-[11px] text-slate-300 font-medium">${escapeHtml(formatDateLabel(m.timestamp))}</span>
+            </div>
+          `);
+        }
+
         const isMine = m.senderUid === currentUser.uid;
+        const isSameSender = prevSender === m.senderUid;
+        prevSender = m.senderUid;
+
+        const spacingClass = isSameSender ? "mt-0.5" : "mt-2";
         const bubbleClass = isMine
-          ? "bg-teal-700 text-white rounded-2xl rounded-tl-sm mr-auto"
-          : "bg-[#18222e] text-slate-100 border border-[#233040] rounded-2xl rounded-tr-sm ml-auto";
-        return `
-          <div class="flex flex-col ${isMine ? "items-end" : "items-start"}">
-            <div class="max-w-[82%] sm:max-w-[70%] px-3.5 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap ${bubbleClass}">
-              ${escapeHtml(m.text)}
-              <div class="text-[10px] mt-1 ${isMine ? "text-teal-200/80 text-left" : "text-slate-400 text-left"}">
-                ${escapeHtml(formatTime(m.timestamp))}
+          ? "bg-[#005c4b] text-slate-50 rounded-xl rounded-tl-sm"
+          : "bg-[#1e293b] text-slate-100 border border-[#273445] rounded-xl rounded-tr-sm";
+        const timeClass = isMine ? "text-teal-200/80" : "text-slate-400";
+
+        htmlParts.push(`
+          <div class="flex ${isMine ? "justify-end" : "justify-start"} ${spacingClass}">
+            <div class="max-w-[80%] sm:max-w-[68%] px-3 py-1.5 shadow-sm ${bubbleClass}">
+              <div class="flex flex-wrap items-end gap-x-2.5 gap-y-0.5">
+                <span class="text-[14px] leading-snug break-words whitespace-pre-wrap">${escapeHtml(m.text)}</span>
+                <span class="text-[10px] leading-none pb-0.5 shrink-0 select-none ${timeClass}">${escapeHtml(formatTime(m.timestamp))}</span>
               </div>
             </div>
           </div>
-        `;
-      }).join("");
+        `);
+      }
 
+      messagesContainer.innerHTML = htmlParts.join("");
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
 
