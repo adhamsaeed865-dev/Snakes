@@ -801,7 +801,7 @@
       activeMessagesRef = ref(db, `chats/${activeChatId}/messages`);
       activeMessagesListener = onValue(activeMessagesRef, (snap) => {
         const msgsObj = snap.exists() ? snap.val() : {};
-        const msgs = Object.values(msgsObj).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+        const msgs = Object.entries(msgsObj).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(([, m]) => m);
         renderMessages(msgs);
       });
 
@@ -896,19 +896,18 @@
 
       try {
         const msgRef = push(ref(db, `chats/${activeChatId}/messages`));
-        const now = Date.now();
         await set(msgRef, {
           senderUid: currentUser.uid,
           text,
-          timestamp: now
+          timestamp: serverTimestamp()
         });
 
-        // Update last message preview for both users
+        // Update last message preview for both users using server time
         const previewUpdates = {};
         previewUpdates[`friends/${currentUser.uid}/${activeChatFriendUid}/lastMessage`] = text;
-        previewUpdates[`friends/${currentUser.uid}/${activeChatFriendUid}/lastTimestamp`] = now;
+        previewUpdates[`friends/${currentUser.uid}/${activeChatFriendUid}/lastTimestamp`] = serverTimestamp();
         previewUpdates[`friends/${activeChatFriendUid}/${currentUser.uid}/lastMessage`] = text;
-        previewUpdates[`friends/${activeChatFriendUid}/${currentUser.uid}/lastTimestamp`] = now;
+        previewUpdates[`friends/${activeChatFriendUid}/${currentUser.uid}/lastTimestamp`] = serverTimestamp();
         await update(ref(db), previewUpdates);
       } catch (err) {
         showToast("فشل إرسال الرسالة: " + err.message, "error");
